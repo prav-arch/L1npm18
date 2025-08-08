@@ -4,7 +4,7 @@
 
 This is a full-stack web application designed for L1 network troubleshooting and anomaly detection, specifically focused on 5G network monitoring. The system analyzes PCAP files and network logs to detect various types of anomalies including fronthaul issues, UE events, MAC address irregularities, and protocol violations. It features real-time analysis, AI-powered recommendations through TSLAM integration, and a comprehensive dashboard for monitoring network health.
 
-**Latest Update (2025-08-06)**: Enhanced ML system with detailed algorithm reporting and ClickHouse integration. System now shows individual ML algorithm outputs, confidence scores, and model agreement analysis. Created enhanced database schema for storing ML algorithm details, model performance tracking, and session management. Added comprehensive setup guide and enhanced analyzer that provides full transparency into ML decision-making process. All anomalies are automatically stored in ClickHouse with detailed algorithm voting information.
+**Latest Update (2025-08-08)**: Created comprehensive L1 troubleshooting analyzer covering all scenarios in single analysis: UE events, fronthaul DU-RU issues, MAC anomalies, protocol violations, signal quality (RSRP/RSRQ/SINR), and performance metrics. Updated default directory structure to `/home/users/praveen.joe/L1/training_data` with zero-argument training approach. Enhanced system provides cross-correlation analysis between different L1 categories and integrated anomaly scoring. Added quick command-line interface for easy deployment.
 
 ## User Preferences
 
