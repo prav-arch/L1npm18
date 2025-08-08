@@ -166,8 +166,25 @@ class HybridMLTrainer:
         return X_train, X_val, y_train, y_val
     
     def extract_features_from_file(self, file_path):
-        """Extract numerical features from network log files"""
+        """Extract numerical features from network log files with UE event support"""
         try:
+            # Use enhanced UE event processor for better feature extraction
+            from enhanced_ue_event_processor import UEEventProcessor
+            
+            ue_processor = UEEventProcessor()
+            file_format = ue_processor.detect_file_format(file_path)
+            
+            # Process file based on format
+            if file_format == 'pcap':
+                ue_results = ue_processor.process_pcap_ue_events(file_path)
+                if ue_results and 'ue_features' in ue_results:
+                    return ue_results['ue_features']
+            elif file_format in ['hdf5_text', 'text']:
+                ue_results = ue_processor.process_hdf5_text_ue_events(file_path)
+                if ue_results and 'ue_features' in ue_results:
+                    return ue_results['ue_features']
+            
+            # Fallback to basic feature extraction
             with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
                 content = f.read()
             
@@ -179,7 +196,7 @@ class HybridMLTrainer:
                 if not line.strip():
                     continue
                 
-                # Basic line-level features
+                # Enhanced features including UE-specific patterns
                 features = [
                     len(line),  # Line length
                     len(line.split()),  # Word count
@@ -189,12 +206,19 @@ class HybridMLTrainer:
                     sum(1 for c in line if c.isalpha()),  # Alpha count
                     sum(1 for c in line if c in '.,;:!?'),  # Punctuation count
                     i + 1,  # Line position
+                    1 if 'attach' in line.lower() else 0,  # UE attach indicator
+                    1 if 'handover' in line.lower() else 0,  # Handover indicator
+                    1 if 'rsrp' in line.lower() else 0,  # Signal quality indicator
+                    line.count(':'),  # Colon count (common in logs)
+                    len([w for w in line.split() if w.isdigit()]),  # Numeric word count
+                    1 if any(word in line.lower() for word in ['error', 'fail', 'timeout']) else 0,  # Error indicator
+                    sum(1 for c in line if c.isupper()) / max(len(line), 1)  # Uppercase ratio
                 ]
                 
                 # Pad or truncate to fixed size
-                if len(features) < 10:
-                    features.extend([0] * (10 - len(features)))
-                features = features[:10]
+                while len(features) < 15:
+                    features.append(0.0)
+                features = features[:15]
                 
                 features_list.append(features)
             
@@ -202,7 +226,13 @@ class HybridMLTrainer:
             
         except Exception as e:
             print(f"Error processing {file_path}: {e}")
-            return None
+            # Return basic features as absolute fallback
+            try:
+                with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                    content = f.read()
+                    return [[len(content), len(content.split()), content.count('\n'), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+            except:
+                return None
     
     def generate_synthetic_anomalies(self, normal_data, contamination_rate=0.1):
         """Generate synthetic anomaly samples for supervised training"""

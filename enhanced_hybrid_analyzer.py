@@ -99,8 +99,25 @@ class EnhancedHybridAnalyzer:
             print("Using default unsupervised models")
     
     def extract_features_from_file(self, file_path):
-        """Extract features from file for ML analysis"""
+        """Extract features from file for ML analysis with UE event support"""
         try:
+            # Use enhanced UE event processor for better feature extraction
+            from enhanced_ue_event_processor import UEEventProcessor
+            
+            ue_processor = UEEventProcessor()
+            file_format = ue_processor.detect_file_format(file_path)
+            
+            # Process file based on format for enhanced UE event features
+            if file_format == 'pcap':
+                ue_results = ue_processor.process_pcap_ue_events(file_path)
+                if ue_results and 'ue_features' in ue_results:
+                    return np.array(ue_results['ue_features'])
+            elif file_format in ['hdf5_text', 'text']:
+                ue_results = ue_processor.process_hdf5_text_ue_events(file_path)
+                if ue_results and 'ue_features' in ue_results:
+                    return np.array(ue_results['ue_features'])
+            
+            # Fallback to enhanced feature extraction
             with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
                 content = f.read()
             
@@ -111,7 +128,7 @@ class EnhancedHybridAnalyzer:
                 if not line.strip():
                     continue
                 
-                # Extract same features as training
+                # Enhanced features matching training
                 features = [
                     len(line),
                     len(line.split()),
@@ -121,12 +138,19 @@ class EnhancedHybridAnalyzer:
                     sum(1 for c in line if c.isalpha()),
                     sum(1 for c in line if c in '.,;:!?'),
                     i + 1,
+                    1 if 'attach' in line.lower() else 0,  # UE attach indicator
+                    1 if 'handover' in line.lower() else 0,  # Handover indicator
+                    1 if 'rsrp' in line.lower() else 0,  # Signal quality indicator
+                    line.count(':'),  # Colon count
+                    len([w for w in line.split() if w.isdigit()]),  # Numeric word count
+                    1 if any(word in line.lower() for word in ['error', 'fail', 'timeout']) else 0,  # Error indicator
+                    sum(1 for c in line if c.isupper()) / max(len(line), 1)  # Uppercase ratio
                 ]
                 
-                # Pad or truncate to fixed size
-                if len(features) < 10:
-                    features.extend([0] * (10 - len(features)))
-                features = features[:10]
+                # Pad or truncate to fixed size (must match training)
+                while len(features) < 15:
+                    features.append(0.0)
+                features = features[:15]
                 
                 features_list.append(features)
             
@@ -134,7 +158,14 @@ class EnhancedHybridAnalyzer:
             
         except Exception as e:
             print(f"Error extracting features from {file_path}: {e}")
-            return None
+            # Return basic features as fallback
+            try:
+                with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                    content = f.read()
+                    basic_features = [[len(content), len(content.split()), content.count('\n'), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+                    return np.array(basic_features)
+            except:
+                return None
     
     def hybrid_predict_with_confidence(self, X):
         """Make hybrid predictions with confidence scoring"""
